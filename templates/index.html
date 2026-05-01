@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>海報產生器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Noto Sans TC', sans-serif; background: #1a1a2e; color: #e0e0e0; display: flex; height: 100vh; overflow: hidden; }
+
+/* Left panel */
+.panel-left {
+  width: 400px; min-width: 380px; background: #16213e;
+  display: flex; flex-direction: column; border-right: 1px solid #0f3460;
+}
+.panel-header {
+  padding: 16px 20px; background: #0f3460; font-size: 18px; font-weight: 700;
+  color: #e94560; letter-spacing: 1px;
+}
+.panel-body { flex: 1; overflow-y: auto; padding: 16px 20px; }
+
+/* Quick paste */
+.paste-area { margin-bottom: 16px; }
+.paste-area textarea {
+  width: 100%; height: 130px; background: #0f3460; color: #aad4f5;
+  border: 1px solid #1a4a7a; border-radius: 6px; padding: 10px;
+  font-family: 'Noto Sans TC', sans-serif; font-size: 13px; resize: none;
+}
+.btn-parse {
+  width: 100%; padding: 8px; background: #e94560; border: none; border-radius: 6px;
+  color: white; font-weight: 700; cursor: pointer; margin-top: 6px; font-size: 14px;
+}
+.btn-parse:hover { background: #c73652; }
+
+/* Form fields */
+.section-title {
+  font-size: 11px; color: #e94560; font-weight: 700; letter-spacing: 2px;
+  text-transform: uppercase; margin: 14px 0 8px; border-bottom: 1px solid #0f3460;
+  padding-bottom: 4px;
+}
+.field { margin-bottom: 8px; }
+.field label { display: block; font-size: 12px; color: #8899aa; margin-bottom: 3px; }
+.field input, .field select {
+  width: 100%; padding: 7px 10px; background: #0f3460; border: 1px solid #1a4a7a;
+  border-radius: 5px; color: #e0e0e0; font-family: 'Noto Sans TC', sans-serif; font-size: 13px;
+}
+.field input:focus, .field select:focus { outline: none; border-color: #e94560; }
+.field-row { display: flex; gap: 8px; }
+.field-row .field { flex: 1; }
+
+/* Image upload */
+.upload-box {
+  border: 2px dashed #1a4a7a; border-radius: 8px; padding: 10px;
+  text-align: center; cursor: pointer; margin-bottom: 8px; transition: border-color .2s;
+  position: relative; min-height: 80px; display: flex; align-items: center;
+  justify-content: center; flex-direction: column;
+}
+.upload-box:hover { border-color: #e94560; }
+.upload-box input[type=file] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.upload-box .upload-label { font-size: 12px; color: #8899aa; pointer-events: none; }
+.upload-box .preview-img {
+  max-width: 100%; max-height: 100px; border-radius: 4px; display: none;
+}
+
+/* Download buttons */
+.panel-footer { padding: 16px 20px; border-top: 1px solid #0f3460; }
+.btn-download {
+  width: 100%; padding: 11px; border: none; border-radius: 8px;
+  font-weight: 700; font-size: 15px; cursor: pointer; margin-bottom: 8px; transition: .2s;
+}
+.btn-jpg { background: #e94560; color: white; }
+.btn-jpg:hover { background: #c73652; }
+.btn-svg { background: #0f3460; color: #aad4f5; border: 1px solid #1a4a7a; }
+.btn-svg:hover { background: #1a4a7a; }
+
+/* Right panel - preview */
+.panel-right {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; overflow: auto; padding: 20px;
+}
+.preview-header {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+}
+.preview-title {
+  font-size: 12px; color: #8899aa; letter-spacing: 2px;
+}
+.format-toggle { display: flex; gap: 4px; }
+.btn-format {
+  padding: 4px 12px; border: 1px solid #1a4a7a; border-radius: 4px;
+  background: transparent; color: #8899aa; cursor: pointer; font-size: 11px;
+  font-family: 'Noto Sans TC', sans-serif; font-weight: 700; transition: .15s;
+}
+.btn-format.active { background: #e94560; color: white; border-color: #e94560; }
+.btn-format:hover:not(.active) { border-color: #e94560; color: #e94560; }
+.poster-wrapper {
+  background: white; box-shadow: 0 8px 40px rgba(0,0,0,.5);
+  border-radius: 4px; overflow: hidden;
+}
+.poster-wrapper svg { width: 100%; height: 100%; display: block; }
+
+/* Status */
+#status { font-size: 12px; color: #8899aa; margin-top: 10px; }
+
+/* Save profile button */
+.btn-save-profile {
+  padding: 7px 10px; background: #0f3460; border: 1px solid #1a4a7a; border-radius: 5px;
+  color: #aad4f5; cursor: pointer; font-size: 12px; white-space: nowrap;
+  font-family: 'Noto Sans TC', sans-serif; transition: .15s;
+}
+.btn-save-profile:hover { background: #1a4a7a; }
+
+/* Profile cards */
+.profile-card {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  background: #0f3460; border-radius: 6px; margin-bottom: 5px; cursor: pointer;
+  transition: background .15s; border: 1px solid transparent;
+}
+.profile-card:hover { background: #1a4a7a; border-color: #e94560; }
+.profile-thumb {
+  width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+  background: #1a4a7a; display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+.profile-name { flex: 1; font-size: 13px; font-weight: 500; }
+.profile-icons { font-size: 10px; color: #8899aa; font-weight: 400; }
+.profile-del {
+  background: none; border: none; color: #8899aa; cursor: pointer;
+  font-size: 14px; padding: 2px 4px; line-height: 1; transition: color .15s;
+}
+.profile-del:hover { color: #e94560; }
+#profile-list-container { margin-top: 4px; }
+
+/* Bold overrides — course, date numbers, time, rep name/office (small + large version)
+   Using #poster-wrapper svg prefix for higher specificity than the SVG's own <style> */
+#poster-wrapper svg .st21,
+#poster-wrapper svg .st27, #poster-wrapper svg .st31,
+#poster-wrapper svg .st30,
+#poster-wrapper svg .st37, #poster-wrapper svg .st94,
+#poster-wrapper svg .st53, #poster-wrapper svg .st130,
+#poster-wrapper svg .st139, #poster-wrapper svg .st170 {
+  font-weight: 700;
+  font-family: NotoSansTC-Bold-83pv-RKSJ-H, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+}
+</style>
+</head>
+<body>
+
+<!-- Left panel -->
+<div class="panel-left">
+  <div class="panel-header">海報產生器</div>
+  <div class="panel-body">
+
+    <!-- Quick paste -->
+    <div class="section-title">貼上需求（自動解析）</div>
+    <div class="paste-area">
+      <textarea id="quick-paste" placeholder="直接貼上活動資訊，例如：
+林政賢議員第一場活動：
+日期：115/5/30（六）
+時間：(下午)14:00-16:00
+地點：玉山里辦公處（玉山街233巷36弄3號）
+課程：消炎紫草膏
+人數上限：30人
+報名方式：林政賢議員服務處 林先生(0939-914-922)
+報名截止日期：額滿為止"></textarea>
+      <button class="btn-parse" onclick="parseAndFill()">自動解析填入</button>
+    </div>
+
+    <!-- Rep info -->
+    <div class="section-title">議員資訊</div>
+    <div class="field-row">
+      <div class="field">
+        <label>縣市</label>
+        <input type="text" id="f-reptitle" value="新北市議員" oninput="updateRepTitle()">
+      </div>
+      <div class="field">
+        <label>議員姓名</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="f-repname" list="profile-datalist" value="楊朝偉"
+                 oninput="onRepNameInput()" style="flex:1;min-width:0;">
+          <button class="btn-save-profile" onclick="saveProfile()" title="儲存此議員照片與QR">儲存</button>
+        </div>
+        <datalist id="profile-datalist"></datalist>
+      </div>
+    </div>
+
+    <!-- Event info -->
+    <div class="section-title">活動資訊</div>
+    <div class="field-row">
+      <div class="field">
+        <label>日期（民國）</label>
+        <input type="text" id="f-date" placeholder="115/5/30" oninput="updateDate()">
+      </div>
+      <div class="field">
+        <label>星期</label>
+        <select id="f-weekday" onchange="updateDate()">
+          <option>一</option><option>二</option><option>三</option>
+          <option>四</option><option>五</option><option selected>六</option><option>日</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>時間</label>
+      <input type="text" id="f-time" placeholder="14:00-16:00" oninput="updateTime()">
+    </div>
+    <div class="field">
+      <label>課程名稱</label>
+      <input type="text" id="f-course" placeholder="消炎紫草膏" oninput="updateCourse()">
+    </div>
+    <div class="field">
+      <label>地點名稱</label>
+      <input type="text" id="f-location" placeholder="上課地點：玉山里辦公處" oninput="updateLocation()">
+    </div>
+    <div class="field">
+      <label>地址</label>
+      <input type="text" id="f-address" placeholder="(玉山街233巷36弄3號)" oninput="updateAddress()">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>人數上限</label>
+        <input type="text" id="f-limit" placeholder="報名上限：30人" oninput="updateLimit()">
+      </div>
+      <div class="field">
+        <label>報名截止</label>
+        <input type="text" id="f-deadline" placeholder="額滿為止" oninput="updateDeadline()">
+      </div>
+    </div>
+    <div class="field">
+      <label>聯絡方式</label>
+      <input type="text" id="f-contact" placeholder="林先生 0939-914-922" oninput="updateContact()">
+    </div>
+
+    <!-- Images -->
+    <div class="section-title">上傳圖片</div>
+    <div class="upload-box" id="upload-photo-box">
+      <input type="file" id="upload-photo" accept="image/*" onchange="handleImageUpload('photo', this)">
+      <img class="preview-img" id="preview-photo">
+      <span class="upload-label" id="label-photo">點擊上傳照片</span>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <div class="upload-box" id="upload-fb-box">
+          <input type="file" id="upload-fb" accept="image/*" onchange="handleImageUpload('fb', this)">
+          <img class="preview-img" id="preview-fb">
+          <span class="upload-label" id="label-fb">FB QR Code</span>
+        </div>
+      </div>
+      <div class="field">
+        <div class="upload-box" id="upload-line-box">
+          <input type="file" id="upload-line" accept="image/*" onchange="handleImageUpload('line', this)">
+          <img class="preview-img" id="preview-line">
+          <span class="upload-label" id="label-line">LINE QR Code</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Saved profiles -->
+    <div class="section-title profile-section-title" onclick="toggleProfileList()" style="cursor:pointer;user-select:none;">
+      已儲存議員 <span id="profile-count"></span>
+      <span id="profile-toggle-icon" style="float:right;">▲</span>
+    </div>
+    <div id="profile-list-container">
+      <div id="profile-list"></div>
+    </div>
+
+  </div>
+
+  <div class="panel-footer">
+    <button class="btn-download btn-jpg" onclick="downloadJPG()">下載 JPG（300dpi）</button>
+    <button class="btn-download btn-svg" onclick="downloadSVG()">下載 SVG（Illustrator 用）</button>
+    <div id="status"></div>
+  </div>
+</div>
+
+<!-- Right panel - preview -->
+<div class="panel-right">
+  <div class="preview-header">
+    <div class="preview-title">LIVE PREVIEW</div>
+    <div class="format-toggle">
+      <button id="btn-fmt-fb" class="btn-format active" onclick="switchFormat('fb')">FB 方形</button>
+      <button id="btn-fmt-a3" class="btn-format" onclick="switchFormat('a3')">A3</button>
+    </div>
+  </div>
+  <div class="poster-wrapper" id="poster-wrapper" style="width:min(500px,80vw);aspect-ratio:1;max-height:80vh;">
+    {{ svg_content | safe }}
+  </div>
+  <div id="status-right"></div>
+</div>
+
+<script>
+// ── Helpers ─────────────────────────────────────────────────────────
+function el(id) { return document.getElementById(id); }
+
+// Sync both small (s-*) and large (l-*) versions
+function setText(field, value) {
+  const sEl = el('s-' + field);
+  const lEl = el('l-' + field);
+  if (sEl) { const t = sEl.querySelector('tspan'); if (t) t.textContent = value; }
+  if (lEl) { const t = lEl.querySelector('tspan'); if (t) t.textContent = value; }
+}
+
+// ── State ────────────────────────────────────────────────────────────
+const uploadedImages = { fb: false, line: false, photo: false };
+// Raw data URLs + dimensions for profile saving (before SVG scaling)
+const rawImages = { photo: null, photoW: 0, photoH: 0, fb: null, fbW: 0, fbH: 0, line: null, lineW: 0, lineH: 0 };
+let currentFormat = 'fb';
+
+// Small poster: 288×288  |  A3 poster: 841.89×1190.67 (viewBox at negative coords)
+const FORMAT_CONFIG = {
+  fb: { viewBox: '0 0 288 288',                      svgW: 288,    svgH: 288,     canvasW: 3456, canvasH: 3456 },
+  a3: { viewBox: '-553.89 -1303.94 841.89 1190.67',  svgW: 841.89, svgH: 1190.67, canvasW: 2526, canvasH: 3572 }
+};
+
+// ── Format toggle ────────────────────────────────────────────────────
+function switchFormat(fmt) {
+  currentFormat = fmt;
+  const cfg = FORMAT_CONFIG[fmt];
+  const svgEl = document.querySelector('#poster-wrapper svg');
+  svgEl.setAttribute('viewBox', cfg.viewBox);
+  svgEl.setAttribute('width',  String(cfg.svgW));
+  svgEl.setAttribute('height', String(cfg.svgH));
+
+  const wrapper = el('poster-wrapper');
+  const ratio = cfg.svgW / cfg.svgH;
+  // Keep max dimension at 500px or 80vw/80vh
+  if (fmt === 'a3') {
+    wrapper.style.width = '';
+    wrapper.style.aspectRatio = String(ratio);
+    wrapper.style.maxHeight = '80vh';
+    wrapper.style.maxWidth = 'min(calc(80vh * ' + ratio + '), 80vw)';
+  } else {
+    wrapper.style.width = 'min(500px, 80vw)';
+    wrapper.style.aspectRatio = '1';
+    wrapper.style.maxHeight = '80vh';
+    wrapper.style.maxWidth = '';
+  }
+
+  document.querySelectorAll('.btn-format').forEach(b => b.classList.remove('active'));
+  el('btn-fmt-' + fmt).classList.add('active');
+}
+
+// ── QR layout ────────────────────────────────────────────────────────
+// FB QR center original: x = 228.11 + 40.17/2 = 248.195
+// LINE QR center original: x = 181.09 + 40.17/2 = 201.175
+// Two-QR combined center = (248.195 + 201.175) / 2 = 224.685  (= photo cx)
+// Single QR target center: 224.685  (keep in same visual spot as two-QR group)
+const QR_S = {
+  fbCX: 248.195, lineCX: 201.175, combinedCX: 224.685,
+  fbLabelX: 231.2, lineLabelX: 179.33
+};
+
+function layoutQRCodes() {
+  const fbEl   = el('g-fb-block');
+  const lineEl = el('g-line-block');
+  const hasFB  = uploadedImages.fb;
+  const hasLine = uploadedImages.line;
+
+  // Show / hide
+  if (fbEl)   fbEl.setAttribute('display',   hasFB   ? '' : 'none');
+  if (lineEl) lineEl.setAttribute('display', hasLine ? '' : 'none');
+
+  // Reset any previous translate
+  if (fbEl)   fbEl.removeAttribute('transform');
+  if (lineEl) lineEl.removeAttribute('transform');
+
+  // Center single QR at the combined-center position
+  if (hasFB && !hasLine) {
+    const dx = QR_S.combinedCX - QR_S.fbCX;   // ≈ -23.51
+    if (fbEl) fbEl.setAttribute('transform', 'translate(' + dx.toFixed(2) + ' 0)');
+  } else if (!hasFB && hasLine) {
+    const dx = QR_S.combinedCX - QR_S.lineCX;  // ≈  23.51
+    if (lineEl) lineEl.setAttribute('transform', 'translate(' + dx.toFixed(2) + ' 0)');
+  }
+
+  autoFitAll();
+}
+
+// ── Text auto-fit ────────────────────────────────────────────────────
+function autoFit(elementId, maxWidth) {
+  const textEl = el(elementId);
+  if (!textEl || maxWidth <= 0) return;
+  const tsp = textEl.querySelector('tspan');
+  if (!tsp) return;
+
+  // Clear old constraint first
+  tsp.removeAttribute('textLength');
+  tsp.removeAttribute('lengthAdjust');
+
+  try {
+    const w = textEl.getBBox().width;
+    if (w > maxWidth) {
+      tsp.setAttribute('textLength', maxWidth.toFixed(2));
+      tsp.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+    }
+  } catch(e) { /* not yet in DOM */ }
+}
+
+function autoFitAll() {
+  const hasFB   = uploadedImages.fb;
+  const hasLine = uploadedImages.line;
+
+  // Left edge of leftmost QR element (after any centering)
+  let qrLeftX;
+  if (hasFB && hasLine) {
+    qrLeftX = 181.09;                         // LINE QR original left edge
+  } else if (hasFB || hasLine) {
+    qrLeftX = QR_S.combinedCX - 40.17 / 2;   // ≈ 204.6 centered single QR
+  } else {
+    qrLeftX = 278;                            // no QR → nearly full width
+  }
+
+  // Left edge of leftmost QR label (labels shift with their groups)
+  let labelLeftX;
+  if (hasFB && hasLine) {
+    labelLeftX = QR_S.lineLabelX;             // 179.33
+  } else if (hasFB) {
+    labelLeftX = QR_S.fbLabelX   + (QR_S.combinedCX - QR_S.fbCX);   // ≈ 207.7
+  } else if (hasLine) {
+    labelLeftX = QR_S.lineLabelX + (QR_S.combinedCX - QR_S.lineCX); // ≈ 202.8
+  } else {
+    labelLeftX = 278;
+  }
+
+  const m = 3; // safety margin
+  autoFit('s-contact',  labelLeftX - 53.76 - m);  // contact row ~= label row
+  autoFit('s-location', qrLeftX    - 19.24 - m);
+  autoFit('s-address',  qrLeftX    - 57.84 - m);
+  autoFit('s-deadline', qrLeftX    - 18.77 - m);
+  autoFit('s-limit',    250);
+  autoFit('s-desc',     235);
+}
+
+// ── Field update functions ───────────────────────────────────────────
+function updateRepTitle() {
+  setText('reptitle', el('f-reptitle').value);
+}
+
+function updateRepName() {
+  const name = el('f-repname').value;
+  for (const prefix of ['s', 'l']) {
+    const nameEl = el(prefix + '-repname');
+    if (nameEl) nameEl.querySelectorAll('tspan')[0].textContent = name + ' ';
+  }
+  const fbLabel = el('s-fb-label');
+  if (fbLabel) fbLabel.querySelector('tspan').textContent = name + '議員ＦＢ';
+  const lineLabel = el('s-line-label');
+  if (lineLabel) lineLabel.querySelector('tspan').textContent = name + '議員ＬＩＮＥ';
+  autoFitAll();
+}
+
+function updateDate() {
+  const dateStr = el('f-date').value.trim();
+  const weekday = el('f-weekday').value;
+  const parts = dateStr.split('/');
+  if (parts.length !== 3) return;
+  const [year, month, day] = parts;
+  const m = String(month).padStart(2, '0');
+  const d = String(day).padStart(2, '0');
+  for (const prefix of ['s', 'l']) {
+    const dateEl = el(prefix + '-date');
+    if (!dateEl) continue;
+    const spans = dateEl.querySelectorAll('tspan');
+    if (spans.length >= 6) {
+      spans[0].textContent = year + ' ';
+      spans[2].textContent = m;
+      spans[4].textContent = d;
+      spans[5].textContent = '(' + weekday + ')';
+    }
+  }
+}
+
+function updateTime()     { setText('time',     el('f-time').value.replace(/^[\(（](?:上午|下午|早上|晚上)[\)）]/, '').trim()); }
+function updateCourse()   { setText('course',   el('f-course').value);   autoFitAll(); }
+function updateLocation() { setText('location', el('f-location').value); autoFitAll(); }
+function updateAddress()  { setText('address',  el('f-address').value);  autoFitAll(); }
+function updateLimit()    { setText('limit',    el('f-limit').value);    autoFitAll(); }
+function updateDeadline() { setText('deadline', el('f-deadline').value); autoFitAll(); }
+function updateContact()  { setText('contact',  el('f-contact').value);  autoFitAll(); }
+
+// ── Image upload ─────────────────────────────────────────────────────
+function handleImageUpload(type, input) {
+  if (!input.files || !input.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const dataUrl = e.target.result;
+    const img = new window.Image();
+    img.onload = function() {
+      rawImages[type]         = dataUrl;
+      rawImages[type + 'W']   = img.width;
+      rawImages[type + 'H']   = img.height;
+      uploadedImages[type] = true;
+      applyImage(type, dataUrl, img.width, img.height);
+      const prev  = el('preview-' + type);
+      const label = el('label-' + type);
+      if (prev)  { prev.src = dataUrl; prev.style.display = 'block'; }
+      if (label) label.style.display = 'none';
+      if (type === 'fb' || type === 'line') layoutQRCodes();
+    };
+    img.src = dataUrl;
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function applyImage(type, dataUrl, imgW, imgH) {
+  const XLINK = 'http://www.w3.org/1999/xlink';
+  function setImg(id, x, y, w, h, isCircle) {
+    const imgEl = el(id);
+    if (!imgEl) return;
+    imgEl.setAttribute('href', dataUrl);
+    imgEl.setAttributeNS(XLINK, 'xlink:href', dataUrl);
+    let scale, tx, ty;
+    if (isCircle) {
+      scale = Math.max(w / imgW, h / imgH);
+      tx = x - (imgW * scale - w) / 2;
+      ty = y - (imgH * scale - h) / 2;
+    } else {
+      scale = Math.min(w / imgW, h / imgH);
+      tx = x + (w - imgW * scale) / 2;
+      ty = y + (h - imgH * scale) / 2;
+    }
+    imgEl.setAttribute('width',  imgW);
+    imgEl.setAttribute('height', imgH);
+    imgEl.setAttribute('transform', 'translate(' + tx.toFixed(2) + ' ' + ty.toFixed(2) + ') scale(' + scale.toFixed(4) + ')');
+  }
+
+  if (type === 'photo') {
+    setImg('s-photo', 224.68 - 40.53, 212.3  - 40.53,  81.06,  81.06, true);
+    setImg('l-photo',  88.12 - 121.82, -330.15 - 121.82, 243.64, 243.64, true);
+  } else if (type === 'fb') {
+    setImg('s-fb-qr',  228.11,   107.08, 40.17,  41.51, false);
+    setImg('l-fb-qr',   98.31,  -656.68, 119.5, 123.49, false);
+  } else if (type === 'line') {
+    setImg('s-line-qr', 181.09,  107.08, 40.17,  41.51, false);
+    setImg('l-line-qr', -41.57, -656.68, 119.5, 123.49, false);
+  }
+}
+
+// ── Auto-parse pasted text ───────────────────────────────────────────
+function parseAndFill() {
+  const text = el('quick-paste').value;
+
+  const repMatch = text.match(/([^\s\n]+)議員/);
+  if (repMatch) { el('f-repname').value = repMatch[1]; updateRepName(); }
+
+  const dateMatch = text.match(/日期[：:]\s*(\d+\/\d+\/\d+)/);
+  if (dateMatch) el('f-date').value = dateMatch[1];
+  const weekdayMatch = text.match(/[（(]([一二三四五六日])[）)]/);
+  if (weekdayMatch) el('f-weekday').value = weekdayMatch[1];
+  updateDate();
+
+  const timeMatch = text.match(/時間[：:]\s*([^\n]+)/);
+  if (timeMatch) {
+    el('f-time').value = timeMatch[1].trim().replace(/^[\(（](?:上午|下午|早上|晚上)[\)）]/, '').trim();
+    updateTime();
+  }
+
+  const locationMatch = text.match(/地點[：:]\s*([^\n（(]+)/);
+  if (locationMatch) { el('f-location').value = '上課地點：' + locationMatch[1].trim(); updateLocation(); }
+
+  const addrMatch = text.match(/[（(]([^）)]+[路街巷弄號][^）)]*)[）)]/);
+  if (addrMatch) { el('f-address').value = '(' + addrMatch[1].trim() + ')'; updateAddress(); }
+
+  const courseMatch = text.match(/課程[：:]\s*([^\n]+)/);
+  if (courseMatch) { el('f-course').value = courseMatch[1].trim(); updateCourse(); }
+
+  const limitMatch = text.match(/人數上限[：:]\s*([^\n]+)/);
+  if (limitMatch) { el('f-limit').value = '報名上限：' + limitMatch[1].trim(); updateLimit(); }
+
+  const contactMatch = text.match(/報名方式[：:]\s*([^\n]+)/);
+  if (contactMatch) { el('f-contact').value = contactMatch[1].trim(); updateContact(); }
+
+  const deadlineMatch = text.match(/報名截止[日期]*[：:]\s*([^\n]+)/);
+  if (deadlineMatch) { el('f-deadline').value = '*報名截止：' + deadlineMatch[1].trim(); updateDeadline(); }
+
+  setStatus('已解析填入！請確認各欄位是否正確。');
+}
+
+// ── Download ─────────────────────────────────────────────────────────
+function getSVGString(fmt) {
+  const cfg   = FORMAT_CONFIG[fmt || currentFormat];
+  const svgEl = document.querySelector('#poster-wrapper svg');
+  svgEl.setAttribute('viewBox', cfg.viewBox);
+  svgEl.setAttribute('width',   String(cfg.svgW));
+  svgEl.setAttribute('height',  String(cfg.svgH));
+  return new XMLSerializer().serializeToString(svgEl);
+}
+
+async function embedFonts(svgStr) {
+  try {
+    const resp = await fetch('https://fonts.gstatic.com/s/notosanstc/v26/nKKF-GM_FYFRJvXzVXaAPe9ZUHp0vOwk.woff2');
+    if (!resp.ok) return svgStr;
+    const buf = await resp.arrayBuffer();
+    const b64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+    const face = `@font-face { font-family: 'Noto Sans TC'; src: url('data:font/woff2;base64,${b64}') format('woff2'); }`;
+    return svgStr.replace('<style>', '<style>\n' + face + '\n');
+  } catch { return svgStr; }
+}
+
+async function downloadJPG() {
+  setStatus('產生中，請稍候…');
+  try {
+    const fmt = currentFormat;
+    const cfg = FORMAT_CONFIG[fmt];
+    let svgStr = getSVGString(fmt);
+    svgStr = await embedFonts(svgStr);
+
+    const canvas = document.createElement('canvas');
+    canvas.width  = cfg.canvasW;
+    canvas.height = cfg.canvasH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, cfg.canvasW, cfg.canvasH);
+
+    const blob = new Blob([svgStr], { type: 'image/svg+xml' });
+    const url  = URL.createObjectURL(blob);
+    await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => { ctx.drawImage(img, 0, 0, cfg.canvasW, cfg.canvasH); URL.revokeObjectURL(url); resolve(); };
+      img.onerror = reject;
+      img.src = url;
+    });
+
+    const filename = fmt === 'a3' ? 'poster_a3.jpg' : 'poster_fb.jpg';
+    canvas.toBlob(jpgBlob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(jpgBlob);
+      a.download = filename;
+      a.click();
+      setStatus('JPG 下載完成！（' + cfg.canvasW + '×' + cfg.canvasH + 'px）');
+    }, 'image/jpeg', 0.95);
+  } catch(e) {
+    setStatus('錯誤：' + e.message);
+  }
+}
+
+function downloadSVG() {
+  const fmt = currentFormat;
+  const svgStr = getSVGString(fmt);
+  const blob = new Blob([svgStr], { type: 'image/svg+xml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fmt === 'a3' ? 'poster_a3.svg' : 'poster_fb.svg';
+  a.click();
+  setStatus('SVG 下載完成！可用 Illustrator 開啟。');
+}
+
+function setStatus(msg) { el('status').textContent = msg; }
+
+// ── Profile storage ──────────────────────────────────────────────────
+const PROFILES_KEY = 'poster_profiles_v1';
+
+function loadProfiles() {
+  try { return JSON.parse(localStorage.getItem(PROFILES_KEY) || '{}'); }
+  catch { return {}; }
+}
+function saveProfiles(data) { localStorage.setItem(PROFILES_KEY, JSON.stringify(data)); }
+
+// Compress image to max dimensions; skip if already small
+function compressDataUrl(dataUrl, maxW, maxH, quality) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      if (img.width <= maxW && img.height <= maxH && dataUrl.length < 150000) {
+        resolve(dataUrl); return;
+      }
+      const scale = Math.min(1, maxW / img.width, maxH / img.height);
+      const canvas = document.createElement('canvas');
+      canvas.width  = Math.round(img.width  * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.src = dataUrl;
+  });
+}
+
+async function saveProfile() {
+  const name = el('f-repname').value.trim();
+  if (!name) { setStatus('請先填入議員姓名'); return; }
+  if (!rawImages.photo && !rawImages.fb && !rawImages.line) {
+    setStatus('請先上傳照片或QR code 再儲存'); return;
+  }
+  const profile = { name, title: el('f-reptitle').value, hasPhoto: false, hasFb: false, hasLine: false };
+  if (rawImages.photo) {
+    profile.photo    = await compressDataUrl(rawImages.photo, 400, 600, 0.78);
+    profile.hasPhoto = true;
+  }
+  if (rawImages.fb) {
+    profile.fb    = rawImages.fb;
+    profile.fbW   = rawImages.fbW;
+    profile.fbH   = rawImages.fbH;
+    profile.hasFb = true;
+  }
+  if (rawImages.line) {
+    profile.line    = rawImages.line;
+    profile.lineW   = rawImages.lineW;
+    profile.lineH   = rawImages.lineH;
+    profile.hasLine = true;
+  }
+  const profiles = loadProfiles();
+  profiles[name] = profile;
+  saveProfiles(profiles);
+  updateProfileDatalist();
+  renderProfileList();
+  setStatus('已儲存「' + name + '」的資料！');
+}
+
+function loadProfile(name) {
+  const profiles = loadProfiles();
+  const p = profiles[name];
+  if (!p) return;
+  el('f-repname').value  = p.name;
+  el('f-reptitle').value = p.title || '新北市議員';
+  updateRepTitle();
+  updateRepName();
+
+  function applyStoredImg(type, dataUrl) {
+    if (!dataUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      rawImages[type]       = dataUrl;
+      rawImages[type + 'W'] = img.width;
+      rawImages[type + 'H'] = img.height;
+      uploadedImages[type]  = true;
+      applyImage(type, dataUrl, img.width, img.height);
+      const prev  = el('preview-' + type);
+      const label = el('label-'   + type);
+      if (prev)  { prev.src = dataUrl; prev.style.display = 'block'; }
+      if (label) label.style.display = 'none';
+      if (type === 'fb' || type === 'line') layoutQRCodes();
+    };
+    img.src = dataUrl;
+  }
+  applyStoredImg('photo', p.photo);
+  applyStoredImg('fb',    p.fb);
+  applyStoredImg('line',  p.line);
+  setStatus('已載入「' + name + '」的資料');
+}
+
+function deleteProfile(name) {
+  if (!confirm('確定刪除「' + name + '」的儲存資料？')) return;
+  const profiles = loadProfiles();
+  delete profiles[name];
+  saveProfiles(profiles);
+  updateProfileDatalist();
+  renderProfileList();
+  setStatus('已刪除「' + name + '」');
+}
+
+function updateProfileDatalist() {
+  const dl = el('profile-datalist');
+  if (!dl) return;
+  dl.innerHTML = Object.keys(loadProfiles())
+    .map(n => '<option value="' + n + '">').join('');
+}
+
+function onRepNameInput() {
+  updateRepName();
+  const name = el('f-repname').value.trim();
+  const profiles = loadProfiles();
+  if (profiles[name]) loadProfile(name);
+}
+
+function renderProfileList() {
+  const profiles = loadProfiles();
+  const names = Object.keys(profiles);
+  const count = el('profile-count');
+  if (count) count.textContent = names.length ? '(' + names.length + ')' : '';
+  const container = el('profile-list');
+  if (!container) return;
+  if (!names.length) {
+    container.innerHTML = '<div style="font-size:12px;color:#556677;padding:6px 0 10px;">尚無儲存資料。填好議員資訊並上傳圖片後，按「儲存」按鈕。</div>';
+    return;
+  }
+  container.innerHTML = names.map(name => {
+    const p = profiles[name];
+    const thumb = p.photo
+      ? '<img class="profile-thumb" src="' + p.photo + '">'
+      : '<div class="profile-thumb">👤</div>';
+    const tags = [p.hasFb ? 'FB' : '', p.hasLine ? 'LINE' : ''].filter(Boolean).join(' · ');
+    const safeName = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return '<div class="profile-card" onclick="loadProfile(\'' + safeName + '\')">'
+      + thumb
+      + '<div class="profile-name">' + name
+      + (tags ? '<br><span class="profile-icons">' + tags + '</span>' : '')
+      + '</div>'
+      + '<button class="profile-del" onclick="event.stopPropagation();deleteProfile(\'' + safeName + '\')" title="刪除">✕</button>'
+      + '</div>';
+  }).join('');
+}
+
+function toggleProfileList() {
+  const c = el('profile-list-container');
+  const icon = el('profile-toggle-icon');
+  const open = c.style.display !== 'none';
+  c.style.display = open ? 'none' : 'block';
+  if (icon) icon.textContent = open ? '▼' : '▲';
+}
+
+// ── Init ─────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', function() {
+  setTimeout(function() {
+    updateRepTitle();
+    updateRepName();
+    switchFormat('fb');
+    updateProfileDatalist();
+    renderProfileList();
+  }, 100);
+});
+</script>
+</body>
+</html>
