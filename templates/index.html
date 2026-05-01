@@ -105,6 +105,13 @@ body { font-family: 'Noto Sans TC', sans-serif; background: #1a1a2e; color: #e0e
 /* Status */
 #status { font-size: 12px; color: #8899aa; margin-top: 10px; }
 
+/* Photo adjustment controls */
+.photo-ctrl-row { display:flex; align-items:center; gap:8px; margin-bottom:5px; }
+.photo-ctrl-row:last-child { margin-bottom:0; }
+.photo-ctrl-label { font-size:11px; color:#8899aa; width:26px; flex-shrink:0; }
+.photo-ctrl-val { font-size:11px; color:#aad4f5; width:34px; text-align:right; flex-shrink:0; }
+.photo-ctrl-row input[type=range] { flex:1; accent-color:#e94560; }
+
 /* Save profile button */
 .btn-save-profile {
   padding: 7px 10px; background: #0f3460; border: 1px solid #1a4a7a; border-radius: 5px;
@@ -174,7 +181,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background: #1a1a2e; color: #e0e
     <div class="field-row">
       <div class="field">
         <label>縣市</label>
-        <input type="text" id="f-reptitle" value="新北市議員" oninput="updateRepTitle()">
+        <input type="text" id="f-reptitle" value="" placeholder="桃園市議員" oninput="updateRepTitle()">
       </div>
       <div class="field">
         <label>議員姓名</label>
@@ -240,20 +247,40 @@ body { font-family: 'Noto Sans TC', sans-serif; background: #1a1a2e; color: #e0e
       <img class="preview-img" id="preview-photo">
       <span class="upload-label" id="label-photo">點擊上傳照片</span>
     </div>
+    <!-- 照片調整 -->
+    <div id="photo-adjust" style="display:none; background:#0a2040; border-radius:6px; padding:8px 10px; margin-bottom:8px;">
+      <div class="photo-ctrl-row">
+        <span class="photo-ctrl-label">縮放</span>
+        <input type="range" id="photo-zoom" min="100" max="280" value="100" oninput="adjustPhoto()">
+        <span id="photo-zoom-val" class="photo-ctrl-val">100%</span>
+      </div>
+      <div class="photo-ctrl-row">
+        <span class="photo-ctrl-label">左右</span>
+        <input type="range" id="photo-x" min="-100" max="100" value="0" oninput="adjustPhoto()">
+      </div>
+      <div class="photo-ctrl-row">
+        <span class="photo-ctrl-label">上下</span>
+        <input type="range" id="photo-y" min="-100" max="100" value="0" oninput="adjustPhoto()">
+      </div>
+    </div>
     <div class="field-row">
       <div class="field">
         <div class="upload-box" id="upload-fb-box">
           <input type="file" id="upload-fb" accept="image/*" onchange="handleImageUpload('fb', this)">
           <img class="preview-img" id="preview-fb">
-          <span class="upload-label" id="label-fb">FB QR Code</span>
+          <span class="upload-label" id="label-fb">右 QR Code</span>
         </div>
+        <input type="text" id="f-qr-right-label" placeholder="右QR標籤（如：FB、IG）"
+               oninput="updateQRLabel()" style="margin-top:4px;">
       </div>
       <div class="field">
         <div class="upload-box" id="upload-line-box">
           <input type="file" id="upload-line" accept="image/*" onchange="handleImageUpload('line', this)">
           <img class="preview-img" id="preview-line">
-          <span class="upload-label" id="label-line">LINE QR Code</span>
+          <span class="upload-label" id="label-line">左 QR Code</span>
         </div>
+        <input type="text" id="f-qr-left-label" placeholder="左QR標籤（如：LINE、官網）"
+               oninput="updateQRLabel()" style="margin-top:4px;">
       </div>
     </div>
 
@@ -304,8 +331,14 @@ function setText(field, value) {
 
 // ── State ────────────────────────────────────────────────────────────
 const uploadedImages = { fb: false, line: false, photo: false };
-// Raw data URLs + dimensions for profile saving (before SVG scaling)
 const rawImages = { photo: null, photoW: 0, photoH: 0, fb: null, fbW: 0, fbH: 0, line: null, lineW: 0, lineH: 0 };
+
+// Photo adjustment base values (set after upload, referenced by sliders)
+const photoBase = {
+  dataUrl: null, imgW: 0, imgH: 0,
+  sTx: 0, sTy: 0, sScale: 1, sR: 40.53,
+  lTx: 0, lTy: 0, lScale: 1, lR: 121.82
+};
 let currentFormat = 'fb';
 
 // Small poster: 288×288  |  A3 poster: 841.89×1190.67 (viewBox at negative coords)
@@ -444,11 +477,21 @@ function updateRepName() {
     const nameEl = el(prefix + '-repname');
     if (nameEl) nameEl.querySelectorAll('tspan')[0].textContent = name + ' ';
   }
-  const fbLabel = el('s-fb-label');
-  if (fbLabel) fbLabel.querySelector('tspan').textContent = name + '議員ＦＢ';
-  const lineLabel = el('s-line-label');
-  if (lineLabel) lineLabel.querySelector('tspan').textContent = name + '議員ＬＩＮＥ';
+  updateQRLabel();
   autoFitAll();
+}
+
+// QR label: use custom text if typed, otherwise auto-fill from rep name
+function updateQRLabel() {
+  const name = el('f-repname').value;
+  const rightInput = el('f-qr-right-label');
+  const leftInput  = el('f-qr-left-label');
+  const rightText  = rightInput && rightInput.value.trim() ? rightInput.value.trim() : name + '議員ＦＢ';
+  const leftText   = leftInput  && leftInput.value.trim()  ? leftInput.value.trim()  : name + '議員ＬＩＮＥ';
+  const fbLabel    = el('s-fb-label');
+  const lineLabel  = el('s-line-label');
+  if (fbLabel)   fbLabel.querySelector('tspan').textContent   = rightText;
+  if (lineLabel) lineLabel.querySelector('tspan').textContent = leftText;
 }
 
 function updateDate() {
@@ -506,42 +549,99 @@ function handleImageUpload(type, input) {
 
 function applyImage(type, dataUrl, imgW, imgH) {
   const XLINK = 'http://www.w3.org/1999/xlink';
-  function setImg(id, x, y, w, h, isCircle) {
+
+  function setHref(id) {
     const imgEl = el(id);
     if (!imgEl) return;
     imgEl.setAttribute('href', dataUrl);
     imgEl.setAttributeNS(XLINK, 'xlink:href', dataUrl);
-    let scale, tx, ty;
-    if (isCircle) {
-      scale = Math.max(w / imgW, h / imgH);
-      tx = x - (imgW * scale - w) / 2;
-      ty = y - (imgH * scale - h) / 2;
-    } else {
-      scale = Math.min(w / imgW, h / imgH);
-      tx = x + (w - imgW * scale) / 2;
-      ty = y + (h - imgH * scale) / 2;
-    }
-    imgEl.setAttribute('width',  imgW);
+    imgEl.setAttribute('width', imgW);
+    imgEl.setAttribute('height', imgH);
+  }
+
+  function setQR(id, x, y, w, h) {
+    const imgEl = el(id);
+    if (!imgEl) return;
+    imgEl.setAttribute('href', dataUrl);
+    imgEl.setAttributeNS(XLINK, 'xlink:href', dataUrl);
+    // Scale to 82% to leave padding for scanning
+    const scale = Math.min(w / imgW, h / imgH) * 0.82;
+    const tx = x + (w - imgW * scale) / 2;
+    const ty = y + (h - imgH * scale) / 2;
+    imgEl.setAttribute('width', imgW);
     imgEl.setAttribute('height', imgH);
     imgEl.setAttribute('transform', 'translate(' + tx.toFixed(2) + ' ' + ty.toFixed(2) + ') scale(' + scale.toFixed(4) + ')');
   }
 
   if (type === 'photo') {
-    setImg('s-photo', 224.68 - 40.53, 212.3  - 40.53,  81.06,  81.06, true);
-    setImg('l-photo',  88.12 - 121.82, -330.15 - 121.82, 243.64, 243.64, true);
+    // Store base values and let adjustPhoto() handle the transform
+    const sR = 40.53, sCx = 224.68, sCy = 212.3;
+    const sScale = Math.max((2*sR) / imgW, (2*sR) / imgH);
+    const sTx = (sCx-sR) - (imgW*sScale - 2*sR)/2;
+    const sTy = (sCy-sR) - (imgH*sScale - 2*sR)/2;
+    const lR = 121.82, lCx = 88.12, lCy = -330.15;
+    const lScale = Math.max((2*lR) / imgW, (2*lR) / imgH);
+    const lTx = (lCx-lR) - (imgW*lScale - 2*lR)/2;
+    const lTy = (lCy-lR) - (imgH*lScale - 2*lR)/2;
+
+    photoBase.dataUrl = dataUrl; photoBase.imgW = imgW; photoBase.imgH = imgH;
+    photoBase.sTx = sTx; photoBase.sTy = sTy; photoBase.sScale = sScale; photoBase.sR = sR;
+    photoBase.lTx = lTx; photoBase.lTy = lTy; photoBase.lScale = lScale; photoBase.lR = lR;
+
+    setHref('s-photo'); setHref('l-photo');
+
+    // Reset sliders and show controls
+    el('photo-zoom').value = 100;
+    el('photo-x').value    = 0;
+    el('photo-y').value    = 0;
+    el('photo-zoom-val').textContent = '100%';
+    el('photo-adjust').style.display = 'block';
+    adjustPhoto();
+
   } else if (type === 'fb') {
-    setImg('s-fb-qr',  228.11,   107.08, 40.17,  41.51, false);
-    setImg('l-fb-qr',   98.31,  -656.68, 119.5, 123.49, false);
+    setQR('s-fb-qr',  228.11,   107.08, 40.17,  41.51);
+    setQR('l-fb-qr',   98.31,  -656.68, 119.5, 123.49);
   } else if (type === 'line') {
-    setImg('s-line-qr', 181.09,  107.08, 40.17,  41.51, false);
-    setImg('l-line-qr', -41.57, -656.68, 119.5, 123.49, false);
+    setQR('s-line-qr', 181.09,  107.08, 40.17,  41.51);
+    setQR('l-line-qr', -41.57, -656.68, 119.5, 123.49);
   }
+}
+
+// Photo crop adjustment (called by sliders)
+function adjustPhoto() {
+  if (!photoBase.dataUrl) return;
+  const zoom = parseInt(el('photo-zoom').value) / 100;
+  const dx   = parseInt(el('photo-x').value);
+  const dy   = parseInt(el('photo-y').value);
+  if (el('photo-zoom-val')) el('photo-zoom-val').textContent = Math.round(zoom * 100) + '%';
+
+  // Small version
+  const sScale = photoBase.sScale * zoom;
+  const sTx = photoBase.sTx - photoBase.imgW * (sScale - photoBase.sScale) / 2 + dx;
+  const sTy = photoBase.sTy - photoBase.imgH * (sScale - photoBase.sScale) / 2 + dy;
+  const sPhoto = el('s-photo');
+  if (sPhoto) sPhoto.setAttribute('transform',
+    'translate(' + sTx.toFixed(2) + ' ' + sTy.toFixed(2) + ') scale(' + sScale.toFixed(4) + ')');
+
+  // Large version — proportional to circle size ratio
+  const lRatio = photoBase.lR / photoBase.sR;
+  const lScale = photoBase.lScale * zoom;
+  const lTx = photoBase.lTx - photoBase.imgW * (lScale - photoBase.lScale) / 2 + dx * lRatio;
+  const lTy = photoBase.lTy - photoBase.imgH * (lScale - photoBase.lScale) / 2 + dy * lRatio;
+  const lPhoto = el('l-photo');
+  if (lPhoto) lPhoto.setAttribute('transform',
+    'translate(' + lTx.toFixed(2) + ' ' + lTy.toFixed(2) + ') scale(' + lScale.toFixed(4) + ')');
 }
 
 // ── Auto-parse pasted text ───────────────────────────────────────────
 function parseAndFill() {
   const text = el('quick-paste').value;
 
+  // 縣市（如「桃園市議員」）— 只有明確寫出來才更新
+  const titleMatch = text.match(/([^\s\n]{2,6}(?:市|縣|鄉|鎮)議員)/);
+  if (titleMatch) { el('f-reptitle').value = titleMatch[1]; updateRepTitle(); }
+
+  // 議員姓名
   const repMatch = text.match(/([^\s\n]+)議員/);
   if (repMatch) { el('f-repname').value = repMatch[1]; updateRepName(); }
 
@@ -713,7 +813,7 @@ function loadProfile(name) {
   const p = profiles[name];
   if (!p) return;
   el('f-repname').value  = p.name;
-  el('f-reptitle').value = p.title || '新北市議員';
+  el('f-reptitle').value = p.title || '';
   updateRepTitle();
   updateRepName();
 
